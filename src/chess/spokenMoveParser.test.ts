@@ -30,11 +30,19 @@ describe('parseSpokenInput', () => {
     if (nf3.kind === 'move') expect(nf3.move.san).toBe('Nf3');
   });
 
-  it('parses castling phrases', () => {
+  it('parses castling phrases and noisy Bluetooth STT variants', () => {
     const fen = 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4';
     const res = parseSpokenInput('White castles kingside', legalMovesFor(fen));
     expect(res.kind).toBe('move');
     if (res.kind === 'move') expect(res.move.san).toBe('O-O');
+
+    const noisyCastle = parseSpokenInput('White casts king site', legalMovesFor(fen));
+    expect(noisyCastle.kind).toBe('move');
+    if (noisyCastle.kind === 'move') expect(noisyCastle.move.san).toBe('O-O');
+
+    const noisyPlace = parseSpokenInput('white place pawn e4', legalMovesFor());
+    expect(noisyPlace.kind).toBe('move');
+    if (noisyPlace.kind === 'move') expect(noisyPlace.move.san).toBe('e4');
   });
 
   it('detects ambiguity when two knights can reach the same square and resolves with file', () => {

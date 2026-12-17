@@ -11,10 +11,17 @@ const PIECE_WORDS: Record<string, Move['piece']> = {
   pond: 'p',
   porn: 'p',
   upon: 'p',
+  pan: 'p',
+  phone: 'p',
+  bond: 'p',
+  born: 'p',
   p: 'p',
   knight: 'n',
   night: 'n',
   nite: 'n',
+  light: 'n',
+  right: 'n',
+  knit: 'n',
   horse: 'n',
   n: 'n',
   bishop: 'b',
@@ -50,10 +57,12 @@ const NUMBER_WORDS: Record<string, string> = {
   too: '2',
   three: '3',
   tree: '3',
+  free: '3',
   four: '4',
   for: '4',
   five: '5',
   six: '6',
+  sex: '6',
   seven: '7',
   eight: '8',
   ate: '8',
@@ -93,12 +102,21 @@ const COMBINED_SQUARE_FIXES: Array<[RegExp, string]> = [
   [/\bc\s+for\b/g, 'c4'],
   [/\bsea\s+for\b/g, 'c4'],
   [/\bdee\s+for\b/g, 'd4'],
+  [/\bthe\s+for\b/g, 'd4'],
   [/\bd\s+for\b/g, 'd4'],
   [/\bhe\s+for\b/g, 'e4'],
   [/\be\s+for\b/g, 'e4'],
   [/\beat\s+for\b/g, 'e4'],
+  [/\bkey\s+for\b/g, 'e4'],
   [/\bi\s*4\b/g, 'e4'],
   [/\bi\s+for\b/g, 'e4'],
+  [/\bif\s+for\b/g, 'f4'],
+  [/\bf\s+for\b/g, 'f4'],
+  [/\bgee\s+for\b/g, 'g4'],
+  [/\bg\s+for\b/g, 'g4'],
+  [/\bage\s+for\b/g, 'h4'],
+  [/\bh\s+for\b/g, 'h4'],
+  [/\ba\s+for\b/g, 'a4'],
   [/\ba\s+too\b/g, 'a2'],
   [/\b([a-h])\s+to(?!\s+[a-h](?:[1-8]|\s+[1-8])\b)\b/g, '$12'],
   [/\band\s+([a-h])\s*([1-8])\b/g, 'knight $1$2'],
@@ -184,9 +202,9 @@ function detectCommand(cleaned: string): VoiceCommand | null {
 
 function stripLeadingFiller(cleaned: string): string {
   return cleaned
-    .replace(/^(white|black)\s+(plays|moves|goes|to)\s+/, '')
-    .replace(/^(white|black)\s+(?=castles?\b)/, '')
-    .replace(/^(i\s+play|i\s+move|play|move|my\s+move\s+is)\s+/, '')
+    .replace(/^(white|black)\s+(plays|play|played|place|placed|moves|move|goes|go|says|said|to)\s+/, '')
+    .replace(/^(white|black)\s+(?=castles?\b|casts?\b)/, '')
+    .replace(/^(i\s+play|i\s+place|i\s+move|play|place|move|my\s+move\s+is)\s+/, '')
     .trim();
 }
 
@@ -228,12 +246,12 @@ export function parseSpokenInput(raw: string, legalMoves: Move[]): VoiceCommand 
     return { kind: 'move', move: exactUci };
   }
 
-  // 2. Castling phrases
-  if (/(castles?\s*(king\s*side|short)|short\s*castles?|king\s*side\s*castles?|^o\s*o$)/.test(phrase)) {
+  // 2. Castling phrases (including common STT mishearings like "casts king site")
+  if (/(castles?|casts?)\s*(king\s*side|king\s*site|short)|short\s*(castles?|casts?)|(king\s*side|king\s*site)\s*(castles?|casts?)|^o\s*o$/.test(phrase)) {
     const castle = legalMoves.find((m) => m.san.startsWith('O-O') && !m.san.startsWith('O-O-O'));
     if (castle) return { kind: 'move', move: castle };
   }
-  if (/(castles?\s*(queen\s*side|long)|long\s*castles?|queen\s*side\s*castles?|^o\s*o\s*o$)/.test(phrase)) {
+  if (/(castles?|casts?)\s*(queen\s*side|queen\s*site|long)|long\s*(castles?|casts?)|(queen\s*side|queen\s*site)\s*(castles?|casts?)|^o\s*o\s*o$/.test(phrase)) {
     const castle = legalMoves.find((m) => m.san.startsWith('O-O-O'));
     if (castle) return { kind: 'move', move: castle };
   }

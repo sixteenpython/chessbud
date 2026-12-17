@@ -391,8 +391,8 @@ export function App() {
 
       playCue('error');
       const heard = alternatives[0] ? `Heard "${alternatives[0]}". ` : '';
-      setCaption(`${heard}Didn't catch a legal move.`);
-      await speakAndMaybeResume(`${heard}Please say a legal move, like pawn e4.`, true);
+      setCaption(`${heard}Didn't catch a legal move. Try "pawn e4" or "echo 4".`);
+      await speakAndMaybeResume('Say again, like pawn e4.', true);
     },
     [
       fen,
