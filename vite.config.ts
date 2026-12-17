@@ -9,12 +9,14 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: [
         'icon.svg',
+        'icon-192.png',
+        'icon-512.png',
         'stockfish/stockfish-19-lite-single.js',
         'stockfish/stockfish-19-lite-single.wasm',
         'stockfish/Copying.txt',
       ],
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,wasm,txt}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,wasm,txt}'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
       },
       manifest: {
@@ -28,10 +30,22 @@ export default defineConfig({
         start_url: '/',
         icons: [
           {
-            src: '/icon.svg',
-            sizes: 'any',
-            type: 'image/svg+xml',
-            purpose: 'any maskable',
+            src: '/icon-192.png',
+            sizes: '192x192',
+            type: 'image/png',
+            purpose: 'any',
+          },
+          {
+            src: '/icon-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'any',
+          },
+          {
+            src: '/icon-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
           },
         ],
       },

@@ -14,6 +14,11 @@ import {
 type Phase = 'idle' | 'listening' | 'thinking' | 'speaking';
 type Side = 'w' | 'b';
 
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
 interface PersistedState {
   fen: string;
   userSide: Side;
@@ -78,6 +83,13 @@ export function App() {
   const [online, setOnline] = useState<boolean>(() => navigator.onLine);
   const [typedInput, setTypedInput] = useState<string>('');
   const [showDetails, setShowDetails] = useState<boolean>(false);
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [isInstalled, setIsInstalled] = useState<boolean>(() =>
+    typeof window !== 'undefined' &&
+    (window.matchMedia?.('(display-mode: standalone)').matches ||
+      (navigator as Navigator & { standalone?: boolean }).standalone === true),
+  );
+  const [installHelp, setInstallHelp] = useState<string | null>(null);
 
   const engineRef = useRef<StockfishClient | null>(null);
   const listenerRef = useRef<VoiceListener>(new VoiceListener());
@@ -110,15 +122,28 @@ export function App() {
     }
   }, [fen, userSide, autoLoop, skillLevel, movetimeMs, lastUserSpeech, lastEngineSpeech, moveHistorySan]);
 
-  // Network badge listener
+  // Network badge + PWA install prompt listener
   useEffect(() => {
     const onUp = () => setOnline(true);
     const onDown = () => setOnline(false);
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e as BeforeInstallPromptEvent);
+    };
+    const onInstalled = () => {
+      setIsInstalled(true);
+      setInstallPrompt(null);
+      setInstallHelp(null);
+    };
     window.addEventListener('online', onUp);
     window.addEventListener('offline', onDown);
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onInstalled);
     return () => {
       window.removeEventListener('online', onUp);
       window.removeEventListener('offline', onDown);
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onInstalled);
     };
   }, []);
 
@@ -460,6 +485,24 @@ export function App() {
     void engineRef.current?.setSkillLevel(nextSkill);
   };
 
+  const handleInstallClick = async () => {
+    if (installPrompt) {
+      await installPrompt.prompt();
+      const choice = await installPrompt.userChoice;
+      if (choice.outcome === 'accepted') {
+        setIsInstalled(true);
+        setInstallPrompt(null);
+      }
+      return;
+    }
+    const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    setInstallHelp(
+      isIos
+        ? 'On iPhone Safari: tap Share (↑) at the bottom, then "Add to Home Screen".'
+        : 'In Chrome/Edge: open browser menu (⋮) → "Install app" (or "Add to Home screen").',
+    );
+  };
+
   const talkTitle =
     phase === 'listening'
       ? 'Listening...'
@@ -501,6 +544,17 @@ export function App() {
           </span>
         </div>
       </header>
+
+      {!isInstalled && (
+        <div className="install-banner">
+          <span>
+            {installHelp ?? 'Install ChessBud on your device for 1-tap offline use.'}
+          </span>
+          <button type="button" className="install-btn" onClick={() => void handleInstallClick()}>
+            ⬇️ Install App
+          </button>
+        </div>
+      )}
 
       <section className="exchange-card" aria-live="polite">
         <div className="exchange-row">
