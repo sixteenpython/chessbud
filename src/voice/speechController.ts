@@ -1,3 +1,5 @@
+import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
+
 interface SpeechRecognitionAlternativeLike {
   transcript: string;
   confidence: number;
@@ -36,6 +38,29 @@ interface SpeechRecognitionLike {
 }
 
 type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
+
+interface AndroidVoicePlugin {
+  startListening(): Promise<void>;
+  pauseListening(): Promise<void>;
+  stopService(): Promise<void>;
+  speak(options: { text: string; utteranceId: string }): Promise<void>;
+  stopSpeaking(): Promise<void>;
+  addListener(eventName: 'speechPartial', listener: (event: { text: string }) => void): Promise<PluginListenerHandle>;
+  addListener(eventName: 'speechResult', listener: (event: { alternatives: string[] }) => void): Promise<PluginListenerHandle>;
+  addListener(eventName: 'speechError', listener: (event: { code: string }) => void): Promise<PluginListenerHandle>;
+  addListener(eventName: 'recognitionEnded', listener: () => void): Promise<PluginListenerHandle>;
+  addListener(eventName: 'speechFinished', listener: (event: { utteranceId: string }) => void): Promise<PluginListenerHandle>;
+}
+
+const AndroidVoice = registerPlugin<AndroidVoicePlugin>('AndroidVoice');
+
+export function hasAndroidNativeVoice(): boolean {
+  return Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
+}
+
+export function stopAndroidVoiceService(): Promise<void> {
+  return hasAndroidNativeVoice() ? AndroidVoice.stopService() : Promise.resolve();
+}
 
 export function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
   const win = window as unknown as Record<string, unknown>;
@@ -91,7 +116,34 @@ export function playCue(kind: 'listen' | 'ack' | 'error'): void {
 
 export function speakText(text: string, rate = 1.0): Promise<void> {
   return new Promise((resolve) => {
-    if (!supportsSpeechSynthesis() || !text.trim()) {
+    if (!text.trim()) {
+      resolve();
+      return;
+    }
+
+    if (hasAndroidNativeVoice()) {
+      const utteranceId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      let settled = false;
+      let finishedListener: PluginListenerHandle | null = null;
+      const timeoutId = window.setTimeout(() => done(), Math.max(10000, text.length * 250));
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timeoutId);
+        void finishedListener?.remove();
+        resolve();
+      };
+
+      void AndroidVoice.addListener('speechFinished', (event) => {
+        if (event.utteranceId === utteranceId) done();
+      }).then((handle) => {
+        finishedListener = handle;
+        return AndroidVoice.speak({ text, utteranceId });
+      }).catch(done);
+      return;
+    }
+
+    if (!supportsSpeechSynthesis()) {
       resolve();
       return;
     }
@@ -130,6 +182,10 @@ export function speakText(text: string, rate = 1.0): Promise<void> {
 }
 
 export function stopSpeaking(): void {
+  if (hasAndroidNativeVoice()) {
+    void AndroidVoice.stopSpeaking();
+    return;
+  }
   if (supportsSpeechSynthesis()) {
     try {
       window.speechSynthesis.cancel();
@@ -142,9 +198,11 @@ export function stopSpeaking(): void {
 export class VoiceListener {
   private recognition: SpeechRecognitionLike | null = null;
   private active = false;
+  private nativeMode = false;
+  private nativeListenerHandles: PluginListenerHandle[] = [];
 
   isSupported(): boolean {
-    return getSpeechRecognitionCtor() !== null;
+    return hasAndroidNativeVoice() || getSpeechRecognitionCtor() !== null;
   }
 
   start(handlers: {
@@ -153,10 +211,15 @@ export class VoiceListener {
     onError: (code: string) => void;
     onEnd: () => void;
   }): boolean {
+    this.stop();
+    if (hasAndroidNativeVoice()) {
+      this.startAndroid(handlers);
+      return true;
+    }
+
     const Ctor = getSpeechRecognitionCtor();
     if (!Ctor) return false;
 
-    this.stop();
     const rec = new Ctor();
     rec.lang = 'en-US';
     rec.continuous = false;
@@ -210,6 +273,13 @@ export class VoiceListener {
 
   stop(): void {
     this.active = false;
+    if (this.nativeMode) {
+      this.nativeMode = false;
+      this.nativeListenerHandles.forEach((handle) => void handle.remove());
+      this.nativeListenerHandles = [];
+      void AndroidVoice.pauseListening();
+      return;
+    }
     if (this.recognition) {
       const rec = this.recognition;
       this.recognition = null;
@@ -226,5 +296,31 @@ export class VoiceListener {
 
   isListening(): boolean {
     return this.active;
+  }
+
+  private startAndroid(handlers: {
+    onInterim: (text: string) => void;
+    onFinal: (alternatives: string[]) => void;
+    onError: (code: string) => void;
+    onEnd: () => void;
+  }): void {
+    this.active = true;
+    this.nativeMode = true;
+    void Promise.all([
+      AndroidVoice.addListener('speechPartial', (event) => handlers.onInterim(event.text)),
+      AndroidVoice.addListener('speechResult', (event) => handlers.onFinal(event.alternatives)),
+      AndroidVoice.addListener('speechError', (event) => handlers.onError(event.code)),
+      AndroidVoice.addListener('recognitionEnded', () => {
+        this.active = false;
+        handlers.onEnd();
+      }),
+    ]).then(async (handles) => {
+      this.nativeListenerHandles = handles;
+      if (!this.active) return;
+      await AndroidVoice.startListening();
+    }).catch(() => {
+      this.active = false;
+      handlers.onError('not-allowed');
+    });
   }
 }

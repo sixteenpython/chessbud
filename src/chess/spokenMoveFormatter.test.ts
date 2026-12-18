@@ -21,6 +21,23 @@ describe('formatMoveForSpeech', () => {
     expect(formatMoveForSpeech(castle)).toBe('White castles kingside');
   });
 
+  it('adds the full origin square only when rooks or knights need disambiguation', () => {
+    const rooks = new Chess('3k4/8/8/8/8/8/2K5/R6R w - - 0 1');
+    expect(formatMoveForSpeech(rooks.move('Rae1'))).toBe('White plays rook a1 to e1');
+    expect(formatMoveForSpeech(new Chess('3k4/8/8/8/8/8/2K5/R6R w - - 0 1').move('Rhe1')))
+      .toBe('White plays rook h1 to e1');
+
+    const knights = new Chess('4k3/8/8/8/8/8/8/KN3N2 w - - 0 1');
+    expect(formatMoveForSpeech(knights.move('Nbd2'))).toBe('White plays knight b1 to d2');
+    expect(formatMoveForSpeech(new Chess('4k3/8/8/8/8/8/8/KN3N2 w - - 0 1').move('Nfd2')))
+      .toBe('White plays knight f1 to d2');
+  });
+
+  it('keeps ordinary unambiguous piece calls short', () => {
+    const board = new Chess('k7/8/8/5B2/8/8/8/K7 w - - 0 1');
+    expect(formatMoveForSpeech(board.move('Bg6'))).toBe('White plays bishop g6');
+  });
+
   it('formats engine evaluation speech', () => {
     expect(formatEvaluationForSpeech(15, null, 'w')).toBe('Position is roughly equal');
     expect(formatEvaluationForSpeech(140, null, 'w')).toBe('White is ahead by 1.4 pawns');

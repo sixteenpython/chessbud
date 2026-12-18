@@ -33,9 +33,20 @@ export function formatMoveForSpeech(
     const promotion = move.promotion
       ? `, promotes to ${PROMOTION_NAMES[move.promotion] ?? move.promotion}`
       : '';
-    body = verb
-      ? `${side} plays ${piece} ${verb} ${move.to}${promotion}`
-      : `${side} plays ${piece} ${move.to}${promotion}`;
+    const sanWithoutSuffix = move.san.replace(/[+#]+$/, '');
+    const destinationIndex = sanWithoutSuffix.lastIndexOf(move.to);
+    const hasRequiredDisambiguation =
+      (move.piece === 'r' || move.piece === 'n') &&
+      destinationIndex > 1 &&
+      sanWithoutSuffix.slice(1, destinationIndex).replace('x', '').length > 0;
+
+    if (hasRequiredDisambiguation) {
+      body = `${side} plays ${piece} ${move.from} ${verb || 'to'} ${move.to}${promotion}`;
+    } else {
+      body = verb
+        ? `${side} plays ${piece} ${verb} ${move.to}${promotion}`
+        : `${side} plays ${piece} ${move.to}${promotion}`;
+    }
   }
 
   const suffix = options?.isCheckmate || move.san.endsWith('#')

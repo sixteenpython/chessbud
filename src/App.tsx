@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Chess, type Move } from 'chess.js';
+import { restoreGame } from './chess/gameState';
 import { parseSpokenInput } from './chess/spokenMoveParser';
 import { formatEvaluationForSpeech, formatMoveForSpeech } from './chess/spokenMoveFormatter';
 import { StockfishClient } from './engine/stockfishClient';
 import {
   VoiceListener,
   getSpeechRecognitionCtor,
+  hasAndroidNativeVoice,
   playCue,
   speakText,
+  stopAndroidVoiceService,
   stopSpeaking,
 } from './voice/speechController';
 
@@ -97,9 +100,9 @@ export function App() {
   const autoLoopRef = useRef<boolean>(autoLoop);
   autoLoopRef.current = autoLoop;
 
-  const sttSupported = useMemo(() => getSpeechRecognitionCtor() !== null, []);
+  const sttSupported = useMemo(() => hasAndroidNativeVoice() || getSpeechRecognitionCtor() !== null, []);
 
-  const game = useMemo(() => new Chess(fen), [fen]);
+  const game = useMemo(() => restoreGame(fen, moveHistorySan), [fen, moveHistorySan]);
   const currentTurn = game.turn();
   const isUserTurn = currentTurn === userSide && !game.isGameOver();
 
@@ -163,6 +166,7 @@ export function App() {
     return () => {
       listenerRef.current.stop();
       stopSpeaking();
+      void stopAndroidVoiceService();
       void wakeLockRef.current?.release();
       client.terminate();
     };
@@ -192,6 +196,7 @@ export function App() {
           startListeningRef.current();
         }, 250);
       } else {
+        await stopAndroidVoiceService();
         setPhase('idle');
       }
     },
@@ -215,7 +220,7 @@ export function App() {
       setPhase('thinking');
       setCaption('Stockfish is calculating best move...');
       try {
-        const analysis = await engineRef.current.analyze(board.fen(), movetimeMs);
+        const analysis = await engineRef.current.analyze(board.fen(), movetimeMs, historySoFar);
         if (!analysis.bestMoveUci || analysis.bestMoveUci === '(none)') {
           setPhase('idle');
           return;
@@ -270,7 +275,7 @@ export function App() {
 
   const processTranscriptAlternatives = useCallback(
     async (alternatives: string[]) => {
-      const currentBoard = new Chess(fen);
+      const currentBoard = restoreGame(fen, moveHistorySan);
       const legalMoves = currentBoard.moves({ verbose: true }) as Move[];
 
       // Score alternatives cleanly: pick first valid move or command
@@ -293,6 +298,7 @@ export function App() {
             setAutoLoop(false);
             listenerRef.current.stop();
             stopSpeaking();
+            void stopAndroidVoiceService();
             setPhase('idle');
             setCaption('Paused listening.');
             return;
@@ -329,7 +335,7 @@ export function App() {
           case 'evaluate': {
             if (!engineRef.current) return;
             setPhase('thinking');
-            const analysis = await engineRef.current.analyze(currentBoard.fen(), movetimeMs);
+            const analysis = await engineRef.current.analyze(currentBoard.fen(), movetimeMs, moveHistorySan);
             if (resolved.command === 'evaluate') {
               const evalText = formatEvaluationForSpeech(
                 analysis.scoreCp,
@@ -427,6 +433,7 @@ export function App() {
         void processTranscriptAlternatives(alternatives);
       },
       onError: (code) => {
+        void stopAndroidVoiceService();
         if (code === 'not-allowed') {
           setAutoLoop(false);
           setPhase('idle');
@@ -457,6 +464,7 @@ export function App() {
   const handleMainTap = () => {
     if (phase === 'listening') {
       listenerRef.current.stop();
+      void stopAndroidVoiceService();
       setPhase('idle');
       setCaption('Paused. Tap to talk.');
       return;
@@ -555,6 +563,15 @@ export function App() {
           </button>
         </div>
       )}
+
+      <a
+        className="download-apk"
+        href="https://github.com/sixteenpython/chessbud/releases/latest/download/ChessBud.apk"
+        target="_blank"
+        rel="noreferrer"
+      >
+        ⬇️ Download Android APK
+      </a>
 
       <section className="exchange-card" aria-live="polite">
         <div className="exchange-row">

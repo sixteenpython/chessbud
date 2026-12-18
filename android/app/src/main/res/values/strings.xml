@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">ChessBud</string>
+    <string name="title_activity_main">ChessBud</string>
+    <string name="package_name">com.sixteenpython.chessbud</string>
+    <string name="custom_url_scheme">com.sixteenpython.chessbud</string>
+</resources>
