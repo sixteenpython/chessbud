@@ -48,7 +48,23 @@ jobs:
 
       - name: Build installable Android APK
         working-directory: android
-        run: bash ./gradlew assembleDebug --no-daemon
+        run: bash ./gradlew assembleDebug --no-daemon --stacktrace --info 2>&1 | tee ../android-build.log
+
+      - name: Show Android build diagnostics
+        if: failure()
+        run: |
+          if [ -f android-build.log ]; then
+            echo '### Android build log (last 160 lines)' >> "$GITHUB_STEP_SUMMARY"
+            tail -n 160 android-build.log >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload Android build log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-build-log
+          path: android-build.log
+          if-no-files-found: ignore
 
       - name: Prepare release APK
         run: |
