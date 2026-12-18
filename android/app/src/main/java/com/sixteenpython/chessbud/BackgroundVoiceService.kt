@@ -115,8 +115,8 @@ class BackgroundVoiceService : Service() {
             ACTION_LISTEN -> startRecognition()
             ACTION_PAUSE -> pauseRecognition()
             ACTION_SPEAK -> {
-                val text = intent.getStringExtra(EXTRA_TEXT).orEmpty()
-                val utteranceId = intent.getStringExtra(EXTRA_UTTERANCE_ID).orEmpty()
+                val text = intent?.getStringExtra(EXTRA_TEXT).orEmpty()
+                val utteranceId = intent?.getStringExtra(EXTRA_UTTERANCE_ID).orEmpty()
                 if (text.isNotBlank() && utteranceId.isNotBlank()) speak(text, utteranceId)
             }
             ACTION_STOP_SPEAKING -> stopSpeech()

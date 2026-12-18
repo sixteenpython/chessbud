@@ -48,7 +48,7 @@ jobs:
 
       - name: Build installable Android APK
         working-directory: android
-        run: bash ./gradlew assembleDebug --no-daemon --stacktrace --info 2>&1 | tee ../android-build.log
+        run: set -o pipefail; bash ./gradlew assembleDebug --no-daemon --stacktrace --info 2>&1 | tee ../android-build.log
 
       - name: Show Android build diagnostics
         if: failure()
